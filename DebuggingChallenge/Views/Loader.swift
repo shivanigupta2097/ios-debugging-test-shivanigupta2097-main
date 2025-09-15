@@ -49,14 +49,25 @@ class LoaderView: UIView {
         progressLayer.path = circularPath.cgPath
     }
 
-    private func startTimer() {
-        timer = Timer.scheduledTimer(withTimeInterval: 0.04, repeats: true) { [unowned self] _ in
+    func startTimer() {
+        stopTimer() // Stop any existing timer
+        timer = Timer.scheduledTimer(withTimeInterval: 0.04, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
             progressSubject.value += 0.1
             if progressSubject.value > 1.0 {
                 progressSubject.value = 0.0
             }
             progressLayer.strokeEnd = CGFloat(progressSubject.value)
         }
+    }
+    
+    func stopTimer() {
+        timer?.invalidate()
+        timer = nil
+    }
+    
+    deinit {
+        stopTimer()
     }
 }
 
@@ -72,18 +83,25 @@ struct Loader: UIViewRepresentable {
         let view = LoaderView(frame: .zero)
         view.progressSubject
             .sink { context.coordinator.updateProgress($0) }
-            .store(in: &context.coordinator.subscriptons)
+            .store(in: &context.coordinator.subscriptions)
         view.animated = animated
         return view
     }
 
     func updateUIView(_ uiView: LoaderView, context: Context) {
-        uiView.animated = animated
+        if uiView.animated != animated {
+            uiView.animated = animated
+            if animated {
+                uiView.startTimer()
+            } else {
+                uiView.stopTimer()
+            }
+        }
     }
 
     class Coordinator: NSObject {
         var progress: Binding<Float>
-        var subscriptons = Set<AnyCancellable>()
+        var subscriptions = Set<AnyCancellable>()
 
         init(progress: Binding<Float>) {
             self.progress = progress

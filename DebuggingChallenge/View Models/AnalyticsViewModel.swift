@@ -6,6 +6,7 @@ class AnalyticsViewModel: ObservableObject {
     @Published var isLoading: Bool = false
     let analyticsService: AnalyticsService
     let projectService: ProjectService
+    private var currentTask: Task<Void, Never>?
 
     init(analyticsService: AnalyticsService, projectService: ProjectService) {
         self.analyticsService = analyticsService
@@ -13,12 +14,19 @@ class AnalyticsViewModel: ObservableObject {
     }
 
     func loadAnalytics() {
-        Task {
+        // Cancel any existing task
+        currentTask?.cancel()
+        
+        currentTask = Task {
             await MainActor.run {
                 isLoading = true
             }
+            
             let details = await analyticsService.fetchAnalyticsDetails()
             let projects = await projectService.fetchProjects()
+            
+            // Check if task was cancelled
+            guard !Task.isCancelled else { return }
             
             await MainActor.run {
                 analyticsDetails = details
@@ -26,5 +34,9 @@ class AnalyticsViewModel: ObservableObject {
                 isLoading = false
             }
         }
+    }
+    
+    deinit {
+        currentTask?.cancel()
     }
 }

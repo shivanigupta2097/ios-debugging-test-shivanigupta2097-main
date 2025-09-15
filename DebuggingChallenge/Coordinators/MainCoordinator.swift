@@ -16,6 +16,8 @@ class MainCoordinator: ObservableObject {
     }
 
     func popToRoot() {
-        path.removeLast(path.count)
+        if !path.isEmpty {
+            path.removeLast(path.count)
+        }
     }
 }
